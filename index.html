@@ -81,11 +81,13 @@
   </div>
   <div class="timer-sticky" id="timer-bar">
     <div class="timer-top-row">
+	
       <div class="timer-status-wrap">
         <span class="timer-phase-badge hidden" id="timer-phase-label">Подготовка</span>
         <div class="timer-display" id="timer-display">01:00.00</div>
       </div>
       <div style="display:flex;gap:6px;align-items:center;">
+	    <button class="btn-t btn-t-stop" id="hr-connect-btn" onclick="connectHeartRate()" title="Подключить Bluetooth-пульсометр">❤️ <span id="hr-live">--</span></button>
         <button class="btn-t btn-t-stop" onclick="playLoudBeep()">🔊</button>
         <label class="sound-label"><input type="checkbox" id="sound-toggle" checked> Звук</label>
         <button class="btn-t btn-t-min" onclick="toggleTimerMinimize()">◧</button>
@@ -160,6 +162,16 @@
 
     <div class="card">
       <div class="form-group">
+	        <div class="row-2" style="margin-bottom:10px;">
+        <div>
+          <label class="form-label">❤️ Средний пульс (уд/мин)</label>
+          <input type="number" id="workout-hr-avg" placeholder="Авто или вручную" min="30" max="240">
+        </div>
+        <div>
+          <label class="form-label">🔥 Макс. пульс (уд/мин)</label>
+          <input type="number" id="workout-hr-max" placeholder="Авто или вручную" min="30" max="250">
+        </div>
+      </div>
         <label class="form-label">Заметка к тренировке</label>
         <input type="text" id="workout-note" placeholder="Самочувствие, сон, RPE...">
       </div>
@@ -223,16 +235,20 @@
       </div>
       <div id="progress-chart"></div>
     </div>
-
-    <div class="card">
-      <h3 style="margin-top:0;">Резервная копия</h3>
-      <div class="row-2">
-        <button class="btn btn-primary btn-sm" onclick="exportBackup()">⬇ Скачать JSON</button>
+        <div class="card">
+      <h3 style="margin-top:0;">Резервная копия и синхронизация</h3>
+      <div class="row-2" style="margin-bottom:8px;">
+        <button class="btn btn-primary btn-sm" onclick="exportBackup()">⬇ Выгрузить всё (JSON)</button>
         <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
-          ⬆ Загрузить JSON
-          <input type="file" accept=".json" style="display:none;" onchange="importBackup(event)">
+          🔄 Объединить (Слияние)
+          <input type="file" accept=".json" style="display:none;" onchange="importBackup(event, true)">
         </label>
       </div>
+      <label class="btn btn-secondary btn-sm" style="width:100%;cursor:pointer;font-size:12px;color:var(--muted);">
+        ⬆ Загрузить с полной заменой данных
+        <input type="file" accept=".json" style="display:none;" onchange="importBackup(event, false)">
+      </label>
+    </div>
     </div>
     <div class="card">
       <h3 style="margin-top:0;">Журнал тренировок</h3>
@@ -415,6 +431,51 @@
       return base;
     }
     function savePlanIds(focus, ids) { customPlans[focus] = ids; safeSet('cal_plans', customPlans); }
+    let hrDevice = null;
+    let hrSamples = [];
+
+    async function connectHeartRate() {
+      if (!navigator.bluetooth) {
+        alert('Ваш браузер не поддерживает прямое подключение Bluetooth-пульсометра. Используйте Chrome на Android/ПК или введите пульс вручную внизу тренировки.');
+        return;
+      }
+      try {
+        if (hrDevice && hrDevice.gatt.connected) {
+          hrDevice.gatt.disconnect();
+          document.getElementById('hr-live').textContent = '--';
+          return;
+        }
+        hrDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ services: ['heart_rate'] }]
+        });
+        const server = await hrDevice.gatt.connect();
+        const service = await server.getPrimaryService('heart_rate');
+        const char = await service.getCharacteristic('heart_rate_measurement');
+        await char.startNotifications();
+
+        char.addEventListener('characteristicvaluechanged', (event) => {
+          const val = event.target.value;
+          const flags = val.getUint8(0);
+          const is16Bit = flags & 0x1;
+          const bpm = is16Bit ? val.getUint16(1, true) : val.getUint8(1);
+
+          document.getElementById('hr-live').textContent = bpm;
+          if (bpm > 35 && bpm < 245) {
+            hrSamples.push(bpm);
+            const avg = Math.round(hrSamples.reduce((a, b) => a + b, 0) / hrSamples.length);
+            const max = Math.max(...hrSamples);
+            document.getElementById('workout-hr-avg').value = avg;
+            document.getElementById('workout-hr-max').value = max;
+          }
+        });
+
+        hrDevice.addEventListener('gattserverdisconnected', () => {
+          document.getElementById('hr-live').textContent = '--';
+        });
+      } catch (e) {
+        if (e.name !== 'NotFoundError') alert('Не удалось подключить пульсометр: ' + e.message);
+      }
+    }
 
     function init() {
       const d = new Date();
@@ -453,18 +514,48 @@
       renderWorkout();
     }
 
-    function populateAddExerciseDropdown() {
+        function populateAddExerciseDropdown() {
       const focus = document.getElementById('focus-select').value;
       const select = document.getElementById('add-ex-select');
+      const prevVal = select.value;
       select.innerHTML = '';
+
       const focusNames = { full: 'Всё тело', upper: 'Верх тела', lower: 'Низ и кор' };
-      Object.values(getAllExercises()).sort((a, b) => (a.focus === focus ? -1 : 1)).forEach(ex => {
-        const stage = ex.stages[getExLevel(ex.id)];
-        const opt = document.createElement('option');
-        opt.value = ex.id;
-        opt.textContent = stage.name + ' (' + ex.category + ' • ' + (focusNames[ex.focus] || '') + ')';
-        select.appendChild(opt);
+      const groups = {};
+
+      // Сортируем: сначала упражнения текущей направленности, затем остальные
+      const sorted = Object.values(getAllExercises()).sort((a, b) => {
+        if (a.focus === focus && b.focus !== focus) return -1;
+        if (a.focus !== focus && b.focus === focus) return 1;
+        return (a.category || '').localeCompare(b.category || '');
       });
+
+      // Группируем упражнения по категориям
+      sorted.forEach(ex => {
+        const catName = ex.category || 'Прочее';
+        if (!groups[catName]) groups[catName] = [];
+        groups[catName].push(ex);
+      });
+
+      // Создаём визуальные группы <optgroup> внутри выпадающего списка
+      Object.keys(groups).forEach(catName => {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = '📂 ' + catName;
+
+        groups[catName].forEach(ex => {
+          const stage = ex.stages[getExLevel(ex.id)];
+          const opt = document.createElement('option');
+          opt.value = ex.id;
+          opt.textContent = stage.name + ' (' + (focusNames[ex.focus] || '') + ')';
+          optgroup.appendChild(opt);
+        });
+
+        select.appendChild(optgroup);
+      });
+
+      if (prevVal && Array.from(select.options).some(o => o.value === prevVal)) {
+        select.value = prevVal;
+      }
     }
 
     function addExerciseToPlan() {
@@ -809,10 +900,15 @@
       const fmtTime = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
       const timeRange = fmtTime(startTimeObj) + ' – ' + fmtTime(endTimeObj);
       const durationMin = Math.max(1, Math.round((endTimeObj - startTimeObj) / 60000));
-      historyData.unshift({
+      const hrAvgVal = parseInt(document.getElementById('workout-hr-avg')?.value, 10) || 0;
+      const hrMaxVal = parseInt(document.getElementById('workout-hr-max')?.value, 10) || 0;
+
+	  historyData.unshift({
         id: Date.now(),
         date: dateVal,
 		timeInfo: timeRange + ' (' + durationMin + ' мин)',
+		hrAvg: hrAvgVal,
+		hrMax: hrMaxVal,
         focus: (focusNames[focus] || focus) + (pTag ? ' [' + pTag + ']' : ''),
         sets: totalSets,
         reps: totalReps,
@@ -825,6 +921,9 @@
       document.getElementById('workout-note').value = '';
             sessionLogs = {};
       workoutStartTime = null;
+	        hrSamples = [];
+      if (document.getElementById('workout-hr-avg')) document.getElementById('workout-hr-avg').value = '';
+      if (document.getElementById('workout-hr-max')) document.getElementById('workout-hr-max').value = '';
       renderWorkout();
       switchTab('stats');
     }
@@ -847,6 +946,7 @@
       list.innerHTML = historyData.map(h =>
     	'<div class="history-item"><div><strong>' + h.date + ' — ' + h.focus + '</strong>' +
        (h.timeInfo ? '<div style="font-size:12px;font-weight:700;color:#16a34a;margin:2px 0;">🕒 Время: ' + h.timeInfo + '</div>' : '') +
+	           (h.hrAvg || h.hrMax ? '<div style="font-size:12px;font-weight:700;color:#dc2626;margin:2px 0;">❤️ Пульс: ' + (h.hrAvg ? 'ср. ' + h.hrAvg : '') + (h.hrAvg && h.hrMax ? ' / ' : '') + (h.hrMax ? 'макс. ' + h.hrMax : '') + ' уд/мин</div>' : '') +
 	   '<div style="font-size:12px;color:var(--muted);margin:2px 0;">Подходов: ' + h.sets + ' • Повт.: ' + h.reps + (h.tonnage ? ' • Тоннаж: ' + h.tonnage + ' кг' : '') + (h.levelUps ? ' • 🔥 +' + h.levelUps : '') + '</div>' +
         (h.note ? '<div style="font-size:12px;color:var(--primary);margin:2px 0;">📝 ' + h.note + '</div>' : '') +
         '<div style="font-size:12px;margin-top:4px;">' + (h.details || []).join('<br>') + '</div></div>' +
@@ -884,31 +984,113 @@
 
     }
 
-    function exportBackup() {
-      const blob = new Blob([JSON.stringify({ customExercises, userLevels, userWeights, customPlans, historyData }, null, 2)], { type: 'application/json' });
+        function exportBackup() {
+      const payload = {
+        version: 'v25',
+        exportedAt: new Date().toISOString(),
+        customExercises,
+        userLevels,
+        userWeights,
+        customPlans,
+        historyData
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'calisthenics_backup_v21.json';
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.download = 'calisthenics_backup_' + dateStr + '.json';
       a.click();
     }
 
-    function importBackup(event) {
-      const file = event.target.files;
+    function importBackup(event, isMerge = true) {
+      const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = function(e) {
         try {
           const data = JSON.parse(e.target.result);
-          if (data.customExercises) { customExercises = data.customExercises; safeSet('cal_custom_ex', customExercises); }
-          if (data.userLevels) { userLevels = data.userLevels; safeSet('cal_levels', userLevels); }
-          if (data.userWeights) { userWeights = data.userWeights; safeSet('cal_weights', userWeights); }
-          if (data.customPlans) { customPlans = data.customPlans; safeSet('cal_plans', customPlans); }
-          if (data.historyData) { historyData = data.historyData; safeSet('cal_history', historyData); }
-          renderWorkout(); renderStats(); alert('Резервная копия восстановлена!');
-        } catch (err) { alert('Ошибка чтения файла.'); }
+
+          if (!isMerge) {
+            if (!confirm('Текущие данные на этом устройстве будут полностью заменены данными из файла. Продолжить?')) {
+              event.target.value = '';
+              return;
+            }
+            if (data.customExercises) customExercises = data.customExercises;
+            if (data.userLevels) userLevels = data.userLevels;
+            if (data.userWeights) userWeights = data.userWeights;
+            if (data.customPlans) customPlans = data.customPlans;
+            if (data.historyData) historyData = data.historyData;
+          } else {
+            // 1. Слияние своих упражнений
+            if (data.customExercises) {
+              customExercises = { ...customExercises, ...data.customExercises };
+            }
+
+            // 2. Слияние уровней сложности (оставляем максимальный достигнутый уровень)
+            if (data.userLevels) {
+              Object.keys(data.userLevels).forEach(k => {
+                const cur = userLevels[k] || 0;
+                const imp = data.userLevels[k] || 0;
+                userLevels[k] = Math.max(cur, imp);
+              });
+            }
+
+            // 3. Слияние рабочих весов (оставляем больший вес или добавляем новые)
+            if (data.userWeights) {
+              Object.keys(data.userWeights).forEach(k => {
+                const cur = userWeights[k] || 0;
+                const imp = data.userWeights[k] || 0;
+                userWeights[k] = Math.max(cur, imp);
+              });
+            }
+
+            // 4. Слияние планов тренировок (добавляем недостающие упражнения в списки)
+            if (data.customPlans) {
+              Object.keys(data.customPlans).forEach(focus => {
+                const curList = customPlans[focus] || getCurrentPlanIds(focus);
+                const impList = data.customPlans[focus] || [];
+                customPlans[focus] = Array.from(new Set([...curList, ...impList]));
+              });
+            }
+
+            // 5. Слияние журнала тренировок без дубликатов (по уникальному id и дате/времени)
+            if (Array.isArray(data.historyData)) {
+              const existingKeys = new Set(
+                historyData.map(h => h.id + '_' + h.date + '_' + h.reps)
+              );
+              let addedCount = 0;
+              data.historyData.forEach(item => {
+                const key = item.id + '_' + item.date + '_' + item.reps;
+                if (!existingKeys.has(key)) {
+                  historyData.push(item);
+                  existingKeys.add(key);
+                  addedCount++;
+                }
+              });
+              // Сортируем журнал от новых тренировок к старым
+              historyData.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id - a.id));
+              alert('Слияние завершено! Добавлено новых тренировок: ' + addedCount);
+            }
+          }
+
+          safeSet('cal_custom_ex', customExercises);
+          safeSet('cal_levels', userLevels);
+          safeSet('cal_weights', userWeights);
+          safeSet('cal_plans', customPlans);
+          safeSet('cal_history', historyData);
+
+          renderWorkout();
+          renderStats();
+          if (!isMerge) alert('Резервная копия полностью восстановлена!');
+        } catch (err) {
+          alert('Ошибка чтения файла резервной копии.');
+        } finally {
+          event.target.value = '';
+        }
       };
       reader.readAsText(file);
     }
+
 
     let timerInterval = null, endTimeMs = 0, startTimeMs = 0, mainDurationMs = 60000, isDelayPhase = false, wakeLock = null;
 
