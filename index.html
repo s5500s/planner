@@ -87,7 +87,10 @@
         <div class="timer-display" id="timer-display">01:00.00</div>
       </div>
       <div style="display:flex;gap:6px;align-items:center;">
-	    <button class="btn-t btn-t-stop" id="hr-connect-btn" onclick="connectHeartRate()" title="Подключить Bluetooth-пульсометр">❤️ <span id="hr-live">--</span></button>
+	            <button class="btn-t btn-t-stop" id="hr-connect-btn" onclick="connectHeartRate()" title="Подключить Bluetooth-пульсометр" style="display:inline-flex;align-items:center;gap:5px;">
+          ❤️ <span id="hr-live">--</span>
+          <span id="hr-zone-badge" style="font-size:11px;padding:1px 5px;border-radius:5px;background:#1e293b;color:#94a3b8;">Зона</span>
+        </button>
         <button class="btn-t btn-t-stop" onclick="playLoudBeep()">🔊</button>
         <label class="sound-label"><input type="checkbox" id="sound-toggle" checked> Звук</label>
         <button class="btn-t btn-t-min" onclick="toggleTimerMinimize()">◧</button>
@@ -111,6 +114,17 @@
       </select>
       <button class="btn-t btn-t-start" onclick="startTimerFromSelect()">▶ Старт</button>
       <button class="btn-t btn-t-stop" onclick="stopTimer()">⏹ Стоп</button>
+	        <div class="custom-time-inputs" title="Контроль целевой зоны пульса">
+        <label style="display:flex;align-items:center;gap:3px;font-size:12px;color:#cbd5e1;cursor:pointer;margin-right:3px;">
+          <input type="checkbox" id="hr-zone-alert-toggle"> 🎯
+        </label>
+        <input type="number" id="hr-target-min" min="50" max="220" value="130" title="Нижняя граница пульса">
+        <span>–</span>
+        <input type="number" id="hr-target-max" min="60" max="230" value="155" title="Верхняя граница пульса">
+        <span style="margin-left:4px;">Макс:</span>
+        <input type="number" id="hr-user-max" min="120" max="230" value="190" title="Ваш максимальный пульс (для расчёта зон)">
+      </div>
+
     </div>
   </div>
   <div id="tab-workout">
@@ -431,7 +445,77 @@
       return base;
     }
     function savePlanIds(focus, ids) { customPlans[focus] = ids; safeSet('cal_plans', customPlans); }
-    let hrDevice = null;
+        let lastHrZoneState = null;
+    let lastHrAlertTime = 0;
+
+    function getHrZoneInfo(bpm) {
+      const maxHr = Math.max(120, parseInt(document.getElementById('hr-user-max')?.value || 190, 10));
+      const pct = (bpm / maxHr) * 100;
+      if (pct < 60) return { name: 'Разминка', color: '#cbd5e1', bg: '#334155' };
+      if (pct < 70) return { name: 'Лёгкая', color: '#0f172a', bg: '#38bdf8' };
+      if (pct < 80) return { name: 'Кардио', color: '#0f172a', bg: '#4ade80' };
+      if (pct < 90) return { name: 'Порог', color: '#0f172a', bg: '#fb923c' };
+      return { name: 'Максимум', color: '#ffffff', bg: '#dc2626' };
+    }
+
+    function updateHrVisualAndAlerts(bpm) {
+      const btn = document.getElementById('hr-connect-btn');
+      const badge = document.getElementById('hr-zone-badge');
+      const zone = getHrZoneInfo(bpm);
+
+      if (badge) {
+        badge.textContent = zone.name;
+        badge.style.background = zone.bg;
+        badge.style.color = zone.color;
+      }
+      if (btn) {
+        btn.style.borderColor = zone.bg;
+      }
+
+      const alertOn = document.getElementById('hr-zone-alert-toggle')?.checked;
+      const soundOn = document.getElementById('sound-toggle')?.checked;
+      if (!alertOn || !soundOn) {
+        lastHrZoneState = null;
+        return;
+      }
+
+      const minT = parseInt(document.getElementById('hr-target-min')?.value || 130, 10);
+      const maxT = parseInt(document.getElementById('hr-target-max')?.value || 155, 10);
+      const now = Date.now();
+
+      let currentState = 'in';
+      if (bpm < minT) currentState = 'low';
+      else if (bpm > maxT) currentState = 'high';
+
+      if (currentState === 'in') {
+        if (lastHrZoneState !== 'in') {
+          // Вход в заданную зону: приятный восходящий двойной сигнал
+          playShortCue(587, 0.14);
+          setTimeout(() => playShortCue(880, 0.22), 150);
+          lastHrZoneState = 'in';
+          lastHrAlertTime = now;
+        }
+      } else if (currentState === 'low') {
+        if (lastHrZoneState !== 'low' || now - lastHrAlertTime > 6000) {
+          // Выход ниже зоны: низкий двойной сигнал
+          playShortCue(330, 0.18);
+          setTimeout(() => playShortCue(262, 0.25), 200);
+          lastHrZoneState = 'low';
+          lastHrAlertTime = now;
+        }
+      } else if (currentState === 'high') {
+        if (lastHrZoneState !== 'high' || now - lastHrAlertTime > 5000) {
+          // Выход выше зоны: высокий предупреждающий тройной сигнал
+          playShortCue(980, 0.12);
+          setTimeout(() => playShortCue(1150, 0.12), 140);
+          setTimeout(() => playShortCue(1250, 0.18), 280);
+          lastHrZoneState = 'high';
+          lastHrAlertTime = now;
+        }
+      }
+    }
+
+	let hrDevice = null;
     let hrSamples = [];
 
     async function connectHeartRate() {
@@ -443,6 +527,8 @@
         if (hrDevice && hrDevice.gatt.connected) {
           hrDevice.gatt.disconnect();
           document.getElementById('hr-live').textContent = '--';
+		            if (document.getElementById('hr-zone-badge')) document.getElementById('hr-zone-badge').textContent = 'Зона';
+
           return;
         }
         hrDevice = await navigator.bluetooth.requestDevice({
@@ -461,6 +547,7 @@
 
           document.getElementById('hr-live').textContent = bpm;
           if (bpm > 35 && bpm < 245) {
+		  updateHrVisualAndAlerts(bpm);
             hrSamples.push(bpm);
             const avg = Math.round(hrSamples.reduce((a, b) => a + b, 0) / hrSamples.length);
             const max = Math.max(...hrSamples);
@@ -471,6 +558,8 @@
 
         hrDevice.addEventListener('gattserverdisconnected', () => {
           document.getElementById('hr-live').textContent = '--';
+		            if (document.getElementById('hr-zone-badge')) document.getElementById('hr-zone-badge').textContent = 'Зона';
+
         });
       } catch (e) {
         if (e.name !== 'NotFoundError') alert('Не удалось подключить пульсометр: ' + e.message);
