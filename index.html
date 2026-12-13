@@ -26,8 +26,7 @@
     .timer-sticky.cardio-mode .hr-bar-track { height: 22px; border-radius: 10px; }
     .timer-sticky.cardio-mode .hr-marker { top: -6px; bottom: -6px; width: 7px; }
     .hr-bar-labels { display: flex; justify-content: space-between; font-size: 10px; color: #94a3b8; margin-top: 2px; font-variant-numeric: tabular-nums; }
-
-    .timer-top-row { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
+     .timer-top-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; width: 100%; gap: 8px; }
     .timer-status-wrap { display: flex; flex-direction: column; }
     .timer-phase-badge { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #fbbf24; }
     .timer-display { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; color: #38bdf8; line-height: 1.1; }
@@ -104,7 +103,16 @@
           ❤️ <span id="hr-live">--</span>
           <span id="hr-zone-badge" style="font-size:11px;padding:1px 5px;border-radius:5px;background:#1e293b;color:#94a3b8;">Зона</span>
         </button>
-		        <div class="hr-bar-wrap" id="hr-bar-wrap">
+		 
+
+        <button class="btn-t btn-t-stop" onclick="playLoudBeep()">🔊</button>
+        <label class="sound-label"><input type="checkbox" id="sound-toggle" checked> Звук</label>
+        <button class="btn-t btn-t-min" onclick="toggleTimerMinimize()">◧</button>
+		<button class="btn-t btn-t-min" onclick="toggleCardioMode()" title="Крупный пульс для тренажёра">📺</button>
+
+      </div>
+    </div>
+	 <div class="hr-bar-wrap" id="hr-bar-wrap">
           <div class="hr-bar-track" id="hr-bar-track">
             <div style="width:23%;background:#475569;" title="Разминка (<60%)"></div>
             <div style="width:15%;background:#38bdf8;" title="Лёгкая (60-70%)"></div>
@@ -120,14 +128,6 @@
             <span id="hr-max-label">190</span>
           </div>
         </div>
-
-        <button class="btn-t btn-t-stop" onclick="playLoudBeep()">🔊</button>
-        <label class="sound-label"><input type="checkbox" id="sound-toggle" checked> Звук</label>
-        <button class="btn-t btn-t-min" onclick="toggleTimerMinimize()">◧</button>
-		        <button class="btn-t btn-t-min" onclick="toggleCardioMode()" title="Крупный пульс для тренажёра">📺</button>
-
-      </div>
-    </div>
     <div class="timer-controls">
       <select id="timer-mode-select" onchange="onTimerModeChange()">
         <option value="countdown" selected>⏱ Таймер</option>
