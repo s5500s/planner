@@ -14,6 +14,11 @@
     .timer-sticky { position: sticky; top: 6px; z-index: 100; background: #0f172a; color: #fff; padding: 10px 12px; border-radius: 14px; box-shadow: 0 6px 16px rgba(15,23,42,0.22); margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
     .timer-sticky.minimized { width: fit-content; margin-left: auto; padding: 8px 12px; }
     .timer-sticky.minimized .timer-controls { display: none; }
+	    .timer-sticky.cardio-mode .timer-top-row { flex-direction: column; align-items: stretch; text-align: center; gap: 10px; }
+    .timer-sticky.cardio-mode .timer-display { font-size: 46px; }
+    .timer-sticky.cardio-mode #hr-connect-btn { width: 100%; justify-content: center; padding: 14px 10px; font-size: 44px; font-weight: 900; border-width: 3px; border-radius: 14px; }
+    .timer-sticky.cardio-mode #hr-zone-badge { font-size: 20px !important; padding: 4px 12px !important; border-radius: 8px !important; }
+
     .timer-top-row { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
     .timer-status-wrap { display: flex; flex-direction: column; }
     .timer-phase-badge { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #fbbf24; }
@@ -94,6 +99,8 @@
         <button class="btn-t btn-t-stop" onclick="playLoudBeep()">🔊</button>
         <label class="sound-label"><input type="checkbox" id="sound-toggle" checked> Звук</label>
         <button class="btn-t btn-t-min" onclick="toggleTimerMinimize()">◧</button>
+		        <button class="btn-t btn-t-min" onclick="toggleCardioMode()" title="Крупный пульс для тренажёра">📺</button>
+
       </div>
     </div>
     <div class="timer-controls">
@@ -1186,6 +1193,11 @@
     async function requestWakeLock() { try { if ('wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
     function releaseWakeLock() { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
     function toggleTimerMinimize() { document.getElementById('timer-bar').classList.toggle('minimized'); }
+    function toggleCardioMode() {
+      const bar = document.getElementById('timer-bar');
+      bar.classList.remove('minimized');
+      bar.classList.toggle('cardio-mode');
+    }
 
     function onTimerModeChange() {
       stopTimer();
