@@ -14,11 +14,18 @@
     .timer-sticky { position: sticky; top: 6px; z-index: 100; background: #0f172a; color: #fff; padding: 10px 12px; border-radius: 14px; box-shadow: 0 6px 16px rgba(15,23,42,0.22); margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
     .timer-sticky.minimized { width: fit-content; margin-left: auto; padding: 8px 12px; }
     .timer-sticky.minimized .timer-controls { display: none; }
-	    .timer-sticky.cardio-mode .timer-top-row { flex-direction: column; align-items: stretch; text-align: center; gap: 8px; }
+	.timer-sticky.cardio-mode .timer-top-row { flex-direction: column; align-items: stretch; text-align: center; gap: 8px; }
     .timer-sticky.cardio-mode .timer-top-row > div:last-child { flex-wrap: wrap; justify-content: center; width: 100%; }
     .timer-sticky.cardio-mode .timer-display { font-size: 48px; }
     .timer-sticky.cardio-mode #hr-connect-btn { width: 100%; justify-content: center; padding: 14px 8px; font-size: 54px; font-weight: 900; border-width: 3px; border-radius: 14px; }
     .timer-sticky.cardio-mode #hr-zone-badge { font-size: 22px !important; padding: 4px 12px !important; border-radius: 8px !important; }
+    .hr-bar-wrap { width: 100%; position: relative; margin: 6px 0 4px; padding: 4px 0; }
+    .hr-bar-track { height: 14px; border-radius: 7px; position: relative; overflow: hidden; display: flex; background: #1e293b; border: 1px solid #475569; }
+    .hr-target-window { position: absolute; top: 0; bottom: 0; border-left: 2px solid #ffffff; border-right: 2px solid #ffffff; background: rgba(255, 255, 255, 0.18); box-shadow: 0 0 8px rgba(255,255,255,0.6); pointer-events: none; z-index: 2; transition: all 0.2s; }
+    .hr-marker { position: absolute; top: -4px; bottom: -4px; width: 5px; background: #ffffff; border: 1px solid #0f172a; border-radius: 3px; box-shadow: 0 0 8px #ffffff; transform: translateX(-50%); left: 0%; transition: left 0.3s ease-out; z-index: 3; }
+    .timer-sticky.cardio-mode .hr-bar-track { height: 22px; border-radius: 10px; }
+    .timer-sticky.cardio-mode .hr-marker { top: -6px; bottom: -6px; width: 7px; }
+    .hr-bar-labels { display: flex; justify-content: space-between; font-size: 10px; color: #94a3b8; margin-top: 2px; font-variant-numeric: tabular-nums; }
 
     .timer-top-row { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
     .timer-status-wrap { display: flex; flex-direction: column; }
@@ -97,6 +104,23 @@
           ❤️ <span id="hr-live">--</span>
           <span id="hr-zone-badge" style="font-size:11px;padding:1px 5px;border-radius:5px;background:#1e293b;color:#94a3b8;">Зона</span>
         </button>
+		        <div class="hr-bar-wrap" id="hr-bar-wrap">
+          <div class="hr-bar-track" id="hr-bar-track">
+            <div style="width:23%;background:#475569;" title="Разминка (<60%)"></div>
+            <div style="width:15%;background:#38bdf8;" title="Лёгкая (60-70%)"></div>
+            <div style="width:15%;background:#4ade80;" title="Кардио (70-80%)"></div>
+            <div style="width:15%;background:#fb923c;" title="Порог (80-90%)"></div>
+            <div style="width:32%;background:#dc2626;" title="Максимум (>90%)"></div>
+            <div class="hr-target-window hidden" id="hr-target-window"></div>
+            <div class="hr-marker" id="hr-marker"></div>
+          </div>
+          <div class="hr-bar-labels">
+            <span>60</span>
+            <span id="hr-range-label" style="color:#fbbf24;font-weight:700;"></span>
+            <span id="hr-max-label">190</span>
+          </div>
+        </div>
+
         <button class="btn-t btn-t-stop" onclick="playLoudBeep()">🔊</button>
         <label class="sound-label"><input type="checkbox" id="sound-toggle" checked> Звук</label>
         <button class="btn-t btn-t-min" onclick="toggleTimerMinimize()">◧</button>
@@ -125,13 +149,13 @@
 	        <div class="custom-time-inputs" title="Контроль целевой зоны пульса">
         <label style="display:flex;align-items:center;gap:3px;font-size:12px;color:#cbd5e1;cursor:pointer;margin-right:3px;">
           <input type="checkbox" id="hr-zone-alert-toggle"> 🎯
-        </label>
-        <input type="number" id="hr-target-min" min="50" max="220" value="130" title="Нижняя граница пульса">
+		          </label>
+        <input type="number" id="hr-target-min" min="50" max="220" value="130" title="Нижняя граница пульса" onchange="updateHrScaleVisual()" oninput="updateHrScaleVisual()">
         <span>–</span>
-        <input type="number" id="hr-target-max" min="60" max="230" value="155" title="Верхняя граница пульса">
+        <input type="number" id="hr-target-max" min="60" max="230" value="155" title="Верхняя граница пульса" onchange="updateHrScaleVisual()" oninput="updateHrScaleVisual()">
         <span style="margin-left:4px;">Макс:</span>
-        <input type="number" id="hr-user-max" min="120" max="230" value="190" title="Ваш максимальный пульс (для расчёта зон)">
-      </div>
+        <input type="number" id="hr-user-max" min="120" max="230" value="190" title="Ваш максимальный пульс (для расчёта зон)" onchange="updateHrScaleVisual()" oninput="updateHrScaleVisual()">
+    	 </div>
 
     </div>
   </div>
@@ -465,11 +489,48 @@
       if (pct < 90) return { name: 'Порог', color: '#0f172a', bg: '#fb923c' };
       return { name: 'Максимум', color: '#ffffff', bg: '#dc2626' };
     }
+    function updateHrScaleVisual(currentBpm = null) {
+      const minScale = 60;
+      const maxHr = Math.max(120, parseInt(document.getElementById('hr-user-max')?.value || 190, 10));
+      const span = Math.max(40, maxHr - minScale);
+
+      const maxLbl = document.getElementById('hr-max-label');
+      if (maxLbl) maxLbl.textContent = maxHr;
+
+      // Отрисовка выделенного окна целевой зоны (например, 130 - 155)
+      const alertOn = document.getElementById('hr-zone-alert-toggle')?.checked;
+      const win = document.getElementById('hr-target-window');
+      const rangeLbl = document.getElementById('hr-range-label');
+      const minT = parseInt(document.getElementById('hr-target-min')?.value || 130, 10);
+      const maxT = parseInt(document.getElementById('hr-target-max')?.value || 155, 10);
+
+      if (win && rangeLbl) {
+        if (alertOn && maxT > minT) {
+          const leftPct = Math.max(0, Math.min(100, ((minT - minScale) / span) * 100));
+          const rightPct = Math.max(0, Math.min(100, ((maxT - minScale) / span) * 100));
+          win.style.left = leftPct + '%';
+          win.style.width = Math.max(2, rightPct - leftPct) + '%';
+          win.classList.remove('hidden');
+          rangeLbl.textContent = '🎯 Зона: ' + minT + '–' + maxT;
+        } else {
+          win.classList.add('hidden');
+          rangeLbl.textContent = '';
+        }
+      }
+
+      // Позиция бегунка текущего пульса
+      const marker = document.getElementById('hr-marker');
+      if (marker && currentBpm !== null) {
+        const pct = Math.max(0, Math.min(100, ((currentBpm - minScale) / span) * 100));
+        marker.style.left = pct + '%';
+      }
+    }
 
     function updateHrVisualAndAlerts(bpm) {
       const btn = document.getElementById('hr-connect-btn');
       const badge = document.getElementById('hr-zone-badge');
       const zone = getHrZoneInfo(bpm);
+	  updateHrScaleVisual(bpm);
 
       if (badge) {
         badge.textContent = zone.name;
@@ -581,6 +642,7 @@
       renderWorkout();
       renderStats();
       syncCustomTimerDisplay();
+	  updateHrScaleVisual();
     }
 
     function switchTab(tab) {
