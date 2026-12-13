@@ -114,7 +114,7 @@
 
       </div>
     </div>
-	 <div class="hr-bar-wrap" id="hr-bar-wrap">
+	         <div class="hr-bar-wrap hidden" id="hr-bar-wrap">
           <div class="hr-bar-track" id="hr-bar-track">
             <div style="width:23%;background:#475569;" title="Разминка (<60%)"></div>
             <div style="width:15%;background:#38bdf8;" title="Лёгкая (60-70%)"></div>
@@ -148,7 +148,7 @@
       </select>
       <button class="btn-t btn-t-start" onclick="startTimerFromSelect()">▶ Старт</button>
       <button class="btn-t btn-t-stop" onclick="stopTimer()">⏹ Стоп</button>
-	        <div class="custom-time-inputs" title="Контроль целевой зоны пульса">
+	   <div class="custom-time-inputs hidden" id="hr-zone-controls" title="Контроль целевой зоны пульса">
         <label style="display:flex;align-items:center;gap:3px;font-size:12px;color:#cbd5e1;cursor:pointer;margin-right:3px;">
           <input type="checkbox" id="hr-zone-alert-toggle"> 🎯
 		          </label>
@@ -623,6 +623,10 @@
 	let hrDevice = null;
     let hrSamples = [];
 	let setHrSamples = [];
+    function setHrUiVisible(show) {
+      document.getElementById('hr-bar-wrap')?.classList.toggle('hidden', !show);
+      document.getElementById('hr-zone-controls')?.classList.toggle('hidden', !show);
+    }
 
 
     async function connectHeartRate() {
@@ -645,7 +649,8 @@
         const service = await server.getPrimaryService('heart_rate');
         const char = await service.getCharacteristic('heart_rate_measurement');
         await char.startNotifications();
-
+        setHrUiVisible(true);
+        
         char.addEventListener('characteristicvaluechanged', (event) => {
           const val = event.target.value;
           const flags = val.getUint8(0);
@@ -666,7 +671,8 @@
 
         hrDevice.addEventListener('gattserverdisconnected', () => {
           document.getElementById('hr-live').textContent = '--';
-		            if (document.getElementById('hr-zone-badge')) document.getElementById('hr-zone-badge').textContent = 'Зона';
+		if (document.getElementById('hr-zone-badge')) document.getElementById('hr-zone-badge').textContent = 'Зона';
+        setHrUiVisible(false);
 
         });
       } catch (e) {
@@ -722,6 +728,7 @@
       if (document.getElementById('hr-target-min')) document.getElementById('hr-target-min').value = res.targetMin;
       if (document.getElementById('hr-target-max')) document.getElementById('hr-target-max').value = res.targetMax;
       if (document.getElementById('hr-zone-alert-toggle')) document.getElementById('hr-zone-alert-toggle').checked = true;
+      setHrUiVisible(true);
 
       updateHrScaleVisual();
       alert('Зоны ЧСС обновлены: коридор ' + res.targetMin + '–' + res.targetMax + ' уд/мин, Макс ' + res.maxHr + '!');
