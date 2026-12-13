@@ -14,10 +14,11 @@
     .timer-sticky { position: sticky; top: 6px; z-index: 100; background: #0f172a; color: #fff; padding: 10px 12px; border-radius: 14px; box-shadow: 0 6px 16px rgba(15,23,42,0.22); margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
     .timer-sticky.minimized { width: fit-content; margin-left: auto; padding: 8px 12px; }
     .timer-sticky.minimized .timer-controls { display: none; }
-	    .timer-sticky.cardio-mode .timer-top-row { flex-direction: column; align-items: stretch; text-align: center; gap: 10px; }
-    .timer-sticky.cardio-mode .timer-display { font-size: 46px; }
-    .timer-sticky.cardio-mode #hr-connect-btn { width: 100%; justify-content: center; padding: 14px 10px; font-size: 44px; font-weight: 900; border-width: 3px; border-radius: 14px; }
-    .timer-sticky.cardio-mode #hr-zone-badge { font-size: 20px !important; padding: 4px 12px !important; border-radius: 8px !important; }
+	    .timer-sticky.cardio-mode .timer-top-row { flex-direction: column; align-items: stretch; text-align: center; gap: 8px; }
+    .timer-sticky.cardio-mode .timer-top-row > div:last-child { flex-wrap: wrap; justify-content: center; width: 100%; }
+    .timer-sticky.cardio-mode .timer-display { font-size: 48px; }
+    .timer-sticky.cardio-mode #hr-connect-btn { width: 100%; justify-content: center; padding: 14px 8px; font-size: 54px; font-weight: 900; border-width: 3px; border-radius: 14px; }
+    .timer-sticky.cardio-mode #hr-zone-badge { font-size: 22px !important; padding: 4px 12px !important; border-radius: 8px !important; }
 
     .timer-top-row { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
     .timer-status-wrap { display: flex; flex-direction: column; }
