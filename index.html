@@ -1432,14 +1432,15 @@
         if (isDelayPhase) {
           const rem = endTimeMs - now;
           const ceilSec = Math.ceil(rem / 1000);
-          if (ceilSec > 0 && ceilSec <= 3 && ceilSec < lastCue) { lastCue = ceilSec; if (document.getElementById('sound-toggle').checked) playShortCue(660, 0.12); }
+          if (ceilSec > 0 && ceilSec <= 3 && ceilSec < lastCue) { lastCue = ceilSec; if (document.getElementById('sound-toggle').checked) playShortCue(780, 0.12, 0.35);}
+
           if (rem <= 0) {
             isDelayPhase = false;
             disp.classList.remove('prep');
             phaseLabel.classList.add('hidden');
             if (isStopwatch) startTimeMs = now;
             else endTimeMs = now + mainDurationMs;
-            if (document.getElementById('sound-toggle').checked) playShortCue(1050, 0.3);
+            if (document.getElementById('sound-toggle').checked) playShortCue(1450, 0.42, 1.0);
           } else { updateTimerDisplayMs(rem); }
         } else if (isStopwatch) {
           updateTimerDisplayMs(now - startTimeMs);
@@ -1478,27 +1479,71 @@
         String(Math.floor((safe % 1000) / 10)).padStart(2, '0');
     }
 
-    function playShortCue(freq = 660, dur = 0.12) {
+       function playShortCue(freq = 880, dur = 0.14, vol = 1.0) {
+      if (!document.getElementById('sound-toggle')?.checked) return;
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator(), gain = ctx.createGain();
-        osc.type = 'sine'; osc.frequency.setValueAtTime(freq, ctx.currentTime);
-        gain.gain.setValueAtTime(0.35, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
-        osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + dur);
+        const now = ctx.currentTime;
+
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-12, now);
+        comp.knee.setValueAtTime(10, now);
+        comp.ratio.setValueAtTime(12, now);
+        comp.attack.setValueAtTime(0, now);
+        comp.release.setValueAtTime(0.1, now);
+        comp.connect(ctx.destination);
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(1.0, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
+
+        osc.connect(gain);
+        gain.connect(comp);
+        osc.start(now);
+        osc.stop(now + dur);
       } catch (e) {}
     }
 
-    function playLoudBeep() {
+        function playLoudBeep() {
+      if (!document.getElementById('sound-toggle')?.checked) return;
       try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)(), now = ctx.currentTime;
-        for (let s = 0; s < 4; s++) for (let p = 0; p < 3; p++) {
-          const st = now + s + p * 0.22, osc = ctx.createOscillator(), gain = ctx.createGain();
-          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(880, st); osc.frequency.setValueAtTime(1100, st + 0.08);
-          gain.gain.setValueAtTime(0.001, st); gain.gain.exponentialRampToValueAtTime(0.9, st + 0.02); gain.gain.exponentialRampToValueAtTime(0.001, st + 0.16);
-          osc.connect(gain); gain.connect(ctx.destination); osc.start(st); osc.stop(st + 0.17);
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = ctx.currentTime;
+
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-12, now);
+        comp.knee.setValueAtTime(10, now);
+        comp.ratio.setValueAtTime(12, now);
+        comp.attack.setValueAtTime(0, now);
+        comp.release.setValueAtTime(0.1, now);
+        comp.connect(ctx.destination);
+
+        for (let r = 0; r < 3; r++) {
+          for (let i = 0; i < 3; i++) {
+            const st = now + r * 0.65 + i * 0.16;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(950, st);
+            osc.frequency.setValueAtTime(1350, st + 0.06);
+
+            gain.gain.setValueAtTime(1.0, st);
+            gain.gain.exponentialRampToValueAtTime(0.01, st + 0.14);
+
+            osc.connect(gain);
+            gain.connect(comp);
+            osc.start(st);
+            osc.stop(st + 0.14);
+          }
         }
       } catch (e) {}
     }
+
+
 
     init();
   </script>
