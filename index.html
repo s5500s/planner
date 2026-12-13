@@ -586,6 +586,8 @@
 
 	let hrDevice = null;
     let hrSamples = [];
+	let setHrSamples = [];
+
 
     async function connectHeartRate() {
       if (!navigator.bluetooth) {
@@ -618,6 +620,7 @@
           if (bpm > 35 && bpm < 245) {
 		  updateHrVisualAndAlerts(bpm);
             hrSamples.push(bpm);
+            setHrSamples.push(bpm);
             const avg = Math.round(hrSamples.reduce((a, b) => a + b, 0) / hrSamples.length);
             const max = Math.max(...hrSamples);
             document.getElementById('workout-hr-avg').value = avg;
@@ -782,6 +785,7 @@
       renderWorkout();
     }
     function startSetTimer(sec) {
+	setHrSamples = [];
       document.getElementById('timer-mode-select').value = 'countdown';
       onTimerModeChange();
       document.getElementById('timer-delay-select').value = '5';
@@ -799,6 +803,11 @@
       if (entry.done) {
 	          if (!workoutStartTime) {
           workoutStartTime = new Date();
+		   if (setHrSamples.length > 0) {
+          entry.hrAvg = Math.round(setHrSamples.reduce((a, b) => a + b, 0) / setHrSamples.length);
+          entry.hrMax = Math.max(...setHrSamples);
+        }
+        setHrSamples = [];
         }
         // Сохраняем базовый вес только в Средний (100%) день, чтобы не сбивать норму
         if (getPeriodizationMode() === 'medium') {
@@ -873,6 +882,8 @@
               '<input type="number" class="weight-input" id="weight-' + exId + '-' + sIdx + '" value="' + (s.weight || 0) + '" min="0" step="0.5">' +
               '<span style="font-size:12px;color:var(--muted);">кг</span>' +
               '<button class="btn-log" onclick="toggleSetDone(\'' + exId + '\',' + sIdx + ')">' + (s.done ? '✓ Готово' : 'Внести') + '</button>' +
+			                (s.hrAvg ? '<span style="font-size:11px;font-weight:700;color:#dc2626;margin-left:4px;">❤️ ' + s.hrAvg + '/' + s.hrMax + '</span>' : '') +
+
             '</div>' +
           '</div>'
         ).join('');
@@ -1044,7 +1055,12 @@
           totalTonnage += logs.reduce((a, s) => a + (s.actual * (s.weight || 0)), 0);
           let promoted = false;
           if (isReadyForProgression(exId, stage) && lvl < ex.stages.length - 1) { userLevels[exId] = lvl + 1; levelUps++; promoted = true; }
-          const setsDesc = logs.map(s => s.weight > 0 ? s.actual + ' (+' + s.weight + ' кг)' : s.actual).join(', ');
+                    const setsDesc = logs.map(s => {
+            let txt = s.weight > 0 ? s.actual + ' (+' + s.weight + ' кг)' : String(s.actual);
+            if (s.hrAvg) txt += ' [❤️ ' + s.hrAvg + '/' + s.hrMax + ']';
+            return txt;
+          }).join(', ');
+
           details.push(stage.name + ': ' + logs.length + ' подх. (' + setsDesc + ' ' + stage.unit + ')' + (promoted ? ' [Уровень повышен!]' : ''));
         }
       });
