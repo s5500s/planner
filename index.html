@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Планировщик Калистеники</title>
-  <script src="https://cloudflare.com"></script>
+  <script src="https://sheetjs.com"></script>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -27,7 +27,6 @@
     }
     .container { max-width: 600px; margin: 0 auto; padding: 10px; }
     .hidden { display: none !important; }
-    /* Верхняя панель таймера и пульса */
     .timer-sticky {
       position: sticky;
       top: 0;
@@ -62,7 +61,6 @@
     .timer-sticky.cardio-mode .timer-display { font-size: 48px; }
     .timer-sticky.cardio-mode #hr-connect-btn { width: 100%; justify-content: center; padding: 14px 8px; font-size: 52px; font-weight: 900; border-width: 3px; border-radius: 14px; }
     .timer-sticky.cardio-mode #hr-zone-badge { font-size: 20px !important; padding: 4px 12px !important; border-radius: 8px !important; }
-    /* Шкала пульса с бегунком */
     .hr-bar-wrap { width: 100%; position: relative; margin: 6px 0 4px; padding: 4px 0; }
     .hr-bar-track { height: 14px; border-radius: 7px; position: relative; overflow: hidden; display: flex; background: #1e293b; border: 1px solid #475569; }
     .hr-target-window { position: absolute; top: 0; bottom: 0; border-left: 2px solid #ffffff; border-right: 2px solid #ffffff; background: rgba(255, 255, 255, 0.22); box-shadow: 0 0 8px rgba(255,255,255,0.7); pointer-events: none; z-index: 2; transition: all 0.2s; }
@@ -71,7 +69,6 @@
     .timer-sticky.cardio-mode .hr-marker { top: -6px; bottom: -6px; width: 7px; }
     .hr-bar-labels { display: flex; justify-content: space-between; font-size: 10px; color: #94a3b8; margin-top: 2px; font-variant-numeric: tabular-nums; }
 
-    /* Элементы управления таймером */
     .timer-controls { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
     .timer-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .custom-time-inputs { display: flex; align-items: center; gap: 4px; background: #1e293b; padding: 4px 8px; border-radius: 8px; font-size: 12px; color: #cbd5e1; flex-wrap: wrap; }
@@ -81,7 +78,6 @@
     .btn-t-stop { background: #334155; border: 1px solid #475569; }
     .btn-t-min { background: #1e293b; border: 1px solid #334155; padding: 6px 8px; }
     .timer-select { background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 8px; padding: 6px 8px; font-size: 13px; font-weight: 600; }
-    /* Навигация и карточки */
     .nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
     .nav-btn { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 9px 4px; font-weight: 700; font-size: 12px; color: var(--muted); cursor: pointer; text-align: center; }
     .nav-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
@@ -97,8 +93,7 @@
     .btn-success { background: var(--success); color: #fff; }
     .btn-danger { background: #fee2e2; color: var(--danger); }
     .btn-sm { padding: 7px 10px; font-size: 13px; width: auto; }
-    /* Карточки упражнений, подходы и статистика */
-    .ex-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+    .ex-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
     .ex-title { font-size: 16px; font-weight: 800; margin: 2px 0; }
     .ex-cat { font-size: 11px; font-weight: 700; color: var(--primary); text-transform: uppercase; }
     .ex-meta { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
@@ -154,7 +149,6 @@
         <span id="hr-max-label">190</span>
       </div>
     </div>
-
     <div class="timer-controls">
       <div class="timer-row">
         <select id="timer-mode-select" class="timer-select" onchange="onTimerModeChange()">
@@ -224,13 +218,14 @@
           <option value="light">🟢 Лёгкая тренировка (-25%, восстановление)</option>
         </select>
       </div>
-      <div>
+      <div style="margin-bottom:8px;">
         <label class="form-label">Добавить упражнение в план</label>
         <div style="display:flex;gap:6px;">
           <select id="add-ex-select" style="flex:1;"></select>
           <button class="btn btn-primary btn-sm" onclick="addExerciseToPlan()">+ В план</button>
         </div>
       </div>
+      <button class="btn btn-secondary btn-sm" style="width:100%;font-size:12px;" onclick="resetDefaultPlans()">🔄 Вернуть базовый состав планов</button>
     </div>
 
     <div id="exercises-container"></div>
@@ -254,17 +249,18 @@
 
   <div id="tab-custom" class="hidden">
     <div class="card">
-      <h3 style="margin-top:0;">📊 Импорт программы из Excel / CSV</h3>
+      <h3 style="margin-top:0;">📊 Импорт и экспорт программы</h3>
       <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">
-        Загрузите таблицу со своими упражнениями (<b>.xlsx, .xls, .csv</b>). Новые упражнения добавятся в ваш список и выбранный план.
+        Поддерживаются таблицы <b>.csv</b> (работает без интернета) и <b>.xlsx / .xls</b>.
       </p>
       <div class="row-2" style="margin-bottom:8px;">
         <button class="btn btn-secondary btn-sm" onclick="downloadExcelTemplate()">⬇ Скачать шаблон</button>
         <label class="btn btn-primary btn-sm" style="cursor:pointer;">
-          📂 Загрузить Excel
+          📂 Загрузить файл
           <input type="file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importExcelProgram(event)">
         </label>
       </div>
+      <button class="btn btn-success btn-sm" style="width:100%;margin-bottom:8px;" onclick="loadConvictConditioningPreset()">📥 Загрузить «Большую шестёрку» с фото (60 ур.)</button>
       <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#334155;cursor:pointer;">
         <input type="checkbox" id="excel-replace-plan"> Заменить текущий план на упражнения из файла
       </label>
@@ -397,6 +393,30 @@
         { name: 'Отжимания на одной руке', sets: 3, reps: 5, unit: 'повт', rest: 120 }
       ]
     },
+    dips: {
+      id: 'dips',
+      name: 'Отжимания на брусьях',
+      category: 'Вертикальный жим',
+      focus: 'upper',
+      stages: [
+        { name: 'Обратные отжимания от скамьи', sets: 3, reps: 12, unit: 'повт', rest: 60 },
+        { name: 'Негативные опускания на брусьях', sets: 3, reps: 6, unit: 'повт', rest: 90 },
+        { name: 'Отжимания на брусьях', sets: 4, reps: 10, unit: 'повт', rest: 90 },
+        { name: 'Отжимания на брусьях с весом / глубокие', sets: 4, reps: 8, unit: 'повт', rest: 120 }
+      ]
+    },
+    pike_pushups: {
+      id: 'pike_pushups',
+      name: 'Отжимания в стойке / домиком',
+      category: 'Вертикальный жим',
+      focus: 'upper',
+      stages: [
+        { name: 'Отжимания «Домиком» (Pike)', sets: 3, reps: 10, unit: 'повт', rest: 75 },
+        { name: 'Отжимания «Домиком» с ногами на возвышении', sets: 3, reps: 8, unit: 'повт', rest: 90 },
+        { name: 'Стойка на руках у стены', sets: 3, reps: 30, unit: 'сек', rest: 90 },
+        { name: 'Отжимания в стойке на руках у стены', sets: 3, reps: 5, unit: 'повт', rest: 120 }
+      ]
+    },
     pullups: {
       id: 'pullups',
       name: 'Подтягивания',
@@ -410,7 +430,18 @@
         { name: 'Высокие подтягивания до груди', sets: 4, reps: 6, unit: 'повт', rest: 120 }
       ]
     },
-
+    rows: {
+      id: 'rows',
+      name: 'Горизонтальные тяги',
+      category: 'Тяговое движение',
+      focus: 'upper',
+      stages: [
+        { name: 'Австралийские тяги под углом 45°', sets: 3, reps: 15, unit: 'повт', rest: 60 },
+        { name: 'Горизонтальные тяги с согнутыми ногами', sets: 3, reps: 12, unit: 'повт', rest: 60 },
+        { name: 'Горизонтальные тяги с прямыми ногами', sets: 4, reps: 10, unit: 'повт', rest: 75 },
+        { name: 'Тяги в переднем висе (группировка)', sets: 3, reps: 8, unit: 'повт', rest: 90 }
+      ]
+    },
     squats: {
       id: 'squats',
       name: 'Приседания',
@@ -424,37 +455,49 @@
         { name: 'Приседания «Пистолетик»', sets: 3, reps: 8, unit: 'повт', rest: 120 }
       ]
     },
+    lunges: {
+      id: 'lunges',
+      name: 'Выпады и задняя поверхность',
+      category: 'Приседания',
+      focus: 'lower',
+      stages: [
+        { name: 'Выпады на месте', sets: 3, reps: 12, unit: 'повт', rest: 60 },
+        { name: 'Ягодичный мостик на двух ногах', sets: 3, reps: 15, unit: 'повт', rest: 60 },
+        { name: 'Ягодичный мостик на одной ноге', sets: 3, reps: 10, unit: 'повт', rest: 75 },
+        { name: 'Скандинавские сгибания (негативные)', sets: 3, reps: 5, unit: 'повт', rest: 90 }
+      ]
+    },
     plank: {
       id: 'plank',
-      name: 'Планка и кор',
+      name: 'Планка и удержания',
       category: 'Кор и пресс',
       focus: 'lower',
       stages: [
         { name: 'Планка с колен', sets: 3, reps: 30, unit: 'сек', rest: 45 },
         { name: 'Классическая планка на локтях', sets: 3, reps: 45, unit: 'сек', rest: 60 },
         { name: 'Боковая планка (на сторону)', sets: 3, reps: 30, unit: 'сек', rest: 45 },
-        { name: 'Подъём ног в висе', sets: 3, reps: 10, unit: 'повт', rest: 75 }
+        { name: 'Уголок (L-sit) в упоре', sets: 3, reps: 20, unit: 'сек', rest: 75 }
       ]
     },
-    dips: {
-      id: 'dips',
-      name: 'Отжимания на брусьях',
-      category: 'Вертикальный жим',
-      focus: 'upper',
+    leg_raises: {
+      id: 'leg_raises',
+      name: 'Подъёмы ног',
+      category: 'Кор и пресс',
+      focus: 'lower',
       stages: [
-        { name: 'Обратные отжимания от скамьи', sets: 3, reps: 12, unit: 'повт', rest: 60 },
-        { name: 'Негативные опускания на брусьях', sets: 3, reps: 6, unit: 'повт', rest: 90 },
-        { name: 'Отжимания на брусьях', sets: 4, reps: 10, unit: 'повт', rest: 90 }
+        { name: 'Скручивания на полу', sets: 3, reps: 15, unit: 'повт', rest: 45 },
+        { name: 'Подъёмы ног лёжа', sets: 3, reps: 12, unit: 'повт', rest: 60 },
+        { name: 'Подъём коленей в висе', sets: 3, reps: 10, unit: 'повт', rest: 75 },
+        { name: 'Подъём прямых ног в висе до перекладины', sets: 3, reps: 8, unit: 'повт', rest: 90 }
       ]
     }
   };
 
   const DEFAULT_PLANS = {
     full: ['pushups', 'pullups', 'squats', 'plank'],
-    upper: ['pushups', 'pullups', 'dips'],
-    lower: ['squats', 'plank']
+    upper: ['pushups', 'pullups', 'dips', 'rows', 'pike_pushups'],
+    lower: ['squats', 'lunges', 'plank', 'leg_raises']
   };
-
   function safeGet(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
@@ -473,8 +516,10 @@
   let historyData = safeGet('cal_history', []);
   let hrProfile = safeGet('cal_hr_profile', { gender: 'male', age: 30, restHr: 60, level: 'fit' });
 
-  let sessionLogs = {};
-  let workoutStartTime = null;
+  let sessionLogs = safeGet('cal_active_session', {});
+  let workoutStartTime = safeGet('cal_active_start', null) ? new Date(safeGet('cal_active_start', null)) : null;
+  let editingCustomId = null;
+
   let hrDevice = null;
   let hrSamples = [];
   let setHrSamples = [];
@@ -489,6 +534,10 @@
   let mainDurationMs = 60000;
   let wakeLock = null;
 
+  function saveActiveSession() {
+    safeSet('cal_active_session', sessionLogs);
+    safeSet('cal_active_start', workoutStartTime ? workoutStartTime.toISOString() : null);
+  }
   function getAllExercises() {
     return { ...BUILTIN_EXERCISES, ...customExercises };
   }
@@ -512,6 +561,16 @@
     safeSet('cal_plans', customPlans);
   }
 
+  function resetDefaultPlans() {
+    if (!confirm('Вернуть стандартный набор упражнений во всех трёх планах (Всё тело, Верх, Низ)? Ваши созданные упражнения останутся в списке.')) return;
+    customPlans = {};
+    safeSet('cal_plans', customPlans);
+    sessionLogs = {};
+    workoutStartTime = null;
+    saveActiveSession();
+    renderWorkout();
+  }
+
   function getPeriodizationMode() {
     return document.getElementById('periodization-select')?.value || 'medium';
   }
@@ -526,7 +585,6 @@
       reps: Math.max(1, Math.round(stage.reps * mult))
     };
   }
-
   function updatePeriodizationHint() {
     const hintEl = document.getElementById('periodization-hint');
     if (!hintEl) return;
@@ -574,15 +632,16 @@
       el.textContent = '✅ Отличный ритм (' + workoutsLast7Days + ' тр. за 7 дн., отдых ' + daysSinceLast + ' дн.): оптимально для прогресса.';
     }
   }
-
   function onPeriodizationChange() {
     sessionLogs = {};
+    saveActiveSession();
     renderWorkout();
   }
 
   function onFocusChange() {
     sessionLogs = {};
     workoutStartTime = null;
+    saveActiveSession();
     renderWorkout();
   }
 
@@ -635,7 +694,6 @@
       marker.style.left = pct + '%';
     }
   }
-
   function updateHrVisualAndAlerts(bpm) {
     const btn = document.getElementById('hr-connect-btn');
     const badge = document.getElementById('hr-zone-badge');
@@ -839,7 +897,7 @@
         const stage = ex.stages[getExLevel(ex.id)];
         const opt = document.createElement('option');
         opt.value = ex.id;
-        opt.textContent = stage.name + ' (' + (focusNames[ex.focus] || '') + ')';
+        opt.textContent = (ex.name || stage.name) + ' (' + (focusNames[ex.focus] || '') + ')';
         optgroup.appendChild(opt);
       });
       select.appendChild(optgroup);
@@ -869,6 +927,7 @@
     const list = getCurrentPlanIds(focus).filter(id => id !== exId);
     savePlanIds(focus, list);
     delete sessionLogs[exId];
+    saveActiveSession();
     renderWorkout();
   }
 
@@ -892,6 +951,19 @@
     userLevels[exId] = next;
     safeSet('cal_levels', userLevels);
     delete sessionLogs[exId];
+    saveActiveSession();
+    renderWorkout();
+  }
+
+  function setExLevel(exId, newLvl) {
+    const all = getAllExercises();
+    const ex = all[exId];
+    if (!ex) return;
+    const next = Math.min(Math.max(0, parseInt(newLvl, 10) || 0), ex.stages.length - 1);
+    userLevels[exId] = next;
+    safeSet('cal_levels', userLevels);
+    delete sessionLogs[exId];
+    saveActiveSession();
     renderWorkout();
   }
 
@@ -904,6 +976,7 @@
     if (!sessionLogs[exId]) sessionLogs[exId] = [];
     const w = userWeights[exId] || 0;
     sessionLogs[exId].push({ actual: eff.reps, weight: w, done: false });
+    saveActiveSession();
     renderWorkout();
   }
 
@@ -944,6 +1017,7 @@
       delete entry.hrAvg;
       delete entry.hrMax;
     }
+    saveActiveSession();
     renderWorkout();
   }
 
@@ -988,11 +1062,19 @@
         '</div>'
       ).join('');
 
+      const levelSelectHtml = ex.stages.length > 1
+        ? '<select onchange="setExLevel(\'' + exId + '\', this.value)" style="margin:4px 0 6px;padding:6px 8px;font-size:13px;font-weight:700;background:#f8fafc;border-color:#cbd5e1;">' +
+            ex.stages.map((st, idx) =>
+              '<option value="' + idx + '"' + (idx === lvl ? ' selected' : '') + '>Ур. ' + (idx + 1) + '/' + ex.stages.length + ': ' + st.name + '</option>'
+            ).join('') +
+          '</select>'
+        : '';
+
       card.innerHTML =
         '<div class="ex-header">' +
           '<div>' +
-            '<div class="ex-cat">' + ex.category + '</div>' +
-            '<div class="ex-title">' + stage.name + '</div>' +
+            '<div class="ex-cat">' + (ex.category || 'Упражнение') + '</div>' +
+            '<div class="ex-title">' + (ex.name || stage.name) + '</div>' +
           '</div>' +
           '<div style="display:flex;gap:4px;">' +
             '<button class="btn btn-secondary btn-sm" onclick="moveExerciseInPlan(\'' + exId + '\',-1)">↑</button>' +
@@ -1002,7 +1084,8 @@
             '<button class="btn btn-danger btn-sm" onclick="removeExerciseFromPlan(\'' + exId + '\')" title="Убрать">✕</button>' +
           '</div>' +
         '</div>' +
-        '<div class="ex-meta">Ур. ' + (lvl + 1) + '/' + ex.stages.length + ' (' + ex.name + ') • План: ' + eff.sets + '×' + eff.reps + ' ' + stage.unit + ' • Отдых: ' + (stage.rest || 60) + 'с</div>' +
+        levelSelectHtml +
+        '<div class="ex-meta">План: ' + eff.sets + '×' + eff.reps + ' ' + stage.unit + ' • Отдых: ' + (stage.rest || 60) + 'с</div>' +
         setsHtml +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">' +
           '<button class="btn btn-secondary btn-sm" onclick="addExtraSet(\'' + exId + '\')">+ Подход</button>' +
@@ -1031,6 +1114,19 @@
     list.appendChild(box);
   }
 
+  function editCustomExercise(id) {
+    const ex = customExercises[id];
+    if (!ex) return;
+    editingCustomId = id;
+    document.getElementById('cust-name').value = ex.name || '';
+    document.getElementById('cust-cat').value = ex.category || '';
+    document.getElementById('cust-focus').value = ex.focus || 'full';
+    const list = document.getElementById('cust-stages-list');
+    list.innerHTML = '';
+    (ex.stages || []).forEach(st => addStageRow(st));
+    document.getElementById('tab-custom').scrollIntoView({ behavior: 'smooth' });
+  }
+
   function saveCustomExercise() {
     const name = document.getElementById('cust-name').value.trim();
     const category = document.getElementById('cust-cat').value.trim() || 'Мои упражнения';
@@ -1050,20 +1146,26 @@
     });
 
     if (!stages.length) { alert('Добавьте хотя бы один этап'); return; }
-    const id = 'cust_' + Date.now();
+    const id = editingCustomId || ('cust_' + Date.now());
+    const isNew = !editingCustomId;
     customExercises[id] = { id, name, category, focus, stages };
+    editingCustomId = null;
     safeSet('cal_custom_ex', customExercises);
 
-    const plan = getCurrentPlanIds(focus);
-    plan.push(id);
-    savePlanIds(focus, plan);
+    if (isNew) {
+      const plan = getCurrentPlanIds(focus);
+      if (!plan.includes(id)) {
+        plan.push(id);
+        savePlanIds(focus, plan);
+      }
+    }
 
     document.getElementById('cust-name').value = '';
     document.getElementById('cust-stages-list').innerHTML = '';
     addStageRow();
     renderCustomList();
     renderWorkout();
-    alert('Упражнение сохранено и добавлено в план!');
+    alert('Упражнение сохранено!');
   }
 
   function downloadExcelTemplate() {
@@ -1093,18 +1195,36 @@
   function importExcelProgram(event) {
     const file = event.target.files[0];
     if (!file) return;
+    const isCsv = file.name.toLowerCase().endsWith('.csv');
 
     const reader = new FileReader();
     reader.onload = function(e) {
       try {
-        if (typeof XLSX === 'undefined') {
-          alert('Библиотека Excel ещё не загрузилась. Проверьте подключение к интернету или загрузите .csv.');
+        let rows = [];
+        if (typeof XLSX !== 'undefined') {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+        } else if (isCsv) {
+          let text = new TextDecoder('utf-8').decode(e.target.result);
+          if (text.includes('\uFFFD')) text = new TextDecoder('windows-1251').decode(e.target.result);
+          const lines = text.split(/\r?\n/).filter(l => l.trim());
+          if (lines.length > 1) {
+            const sep = lines[0].includes(';') ? ';' : (lines[0].includes('\t') ? '\t' : ',');
+            const headers = lines[0].replace(/^\uFEFF/, '').split(sep).map(h => h.trim().replace(/^"|"$/g, ''));
+            rows = lines.slice(1).map(line => {
+              const cols = line.split(sep).map(c => c.trim().replace(/^"|"$/g, ''));
+              const obj = {};
+              headers.forEach((h, i) => { obj[h] = cols[i] || ''; });
+              return obj;
+            });
+          }
+        } else {
+          alert('Внешний модуль .xlsx недоступен без сети. Сохраните таблицу в Excel как CSV (.csv) и загрузите её!');
           return;
         }
-        const data = new Uint8Array(e.target.result);
-        const workbook = XLSX.read(data, { type: 'array' });
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+
         if (!rows.length) { alert('Файл пустой.'); return; }
 
         const grouped = {};
@@ -1156,17 +1276,134 @@
 
         renderCustomList();
         renderWorkout();
-        alert('Успешно загружено упражнений из Excel: ' + newExercises.length + '!');
+        alert('Успешно загружено упражнений: ' + newExercises.length + '!');
         switchTab('workout');
       } catch (err) {
-        alert('Ошибка при разборе файла Excel: ' + err.message);
+        alert('Ошибка при разборе файла: ' + err.message);
       } finally {
         event.target.value = '';
       }
     };
     reader.readAsArrayBuffer(file);
   }
+  function loadConvictConditioningPreset() {
+    const presetList = [
+      {
+        id: 'cc_pushups', name: 'Отжимания (Шестёрка)', category: 'Горизонтальный жим', focus: 'upper',
+        stages: [
+          { name: '1. Отжимания от стены', sets: 3, reps: 50, unit: 'повт', rest: 60 },
+          { name: '2. Отжимания в наклоне', sets: 3, reps: 40, unit: 'повт', rest: 60 },
+          { name: '3. Отжимания на коленях', sets: 3, reps: 30, unit: 'повт', rest: 60 },
+          { name: '4. Неполные отжимания', sets: 2, reps: 25, unit: 'повт', rest: 75 },
+          { name: '5. Полные отжимания', sets: 2, reps: 20, unit: 'повт', rest: 75 },
+          { name: '6. Узкие отжимания', sets: 2, reps: 20, unit: 'повт', rest: 90 },
+          { name: '7. Разновысокие отжимания', sets: 2, reps: 20, unit: 'повт', rest: 90 },
+          { name: '8. Неполные отжимания на одной руке', sets: 2, reps: 20, unit: 'повт', rest: 90 },
+          { name: '9. Отжимания на одной руке с поддержкой', sets: 2, reps: 20, unit: 'повт', rest: 120 },
+          { name: '10. Отжимания на одной руке (Мастер)', sets: 1, reps: 100, unit: 'повт', rest: 120 }
+        ]
+      },
+      {
+        id: 'cc_squats', name: 'Приседания (Шестёрка)', category: 'Приседания', focus: 'lower',
+        stages: [
+          { name: '1. Приседания в стойке на плечах', sets: 3, reps: 50, unit: 'повт', rest: 60 },
+          { name: '2. Приседания «складной нож»', sets: 3, reps: 40, unit: 'повт', rest: 60 },
+          { name: '3. Приседания с поддержкой', sets: 3, reps: 30, unit: 'повт', rest: 60 },
+          { name: '4. Неполные приседания', sets: 2, reps: 50, unit: 'повт', rest: 75 },
+          { name: '5. Полные приседания', sets: 2, reps: 30, unit: 'повт', rest: 75 },
+          { name: '6. Узкие приседания', sets: 2, reps: 20, unit: 'повт', rest: 90 },
+          { name: '7. Разновысокие приседания', sets: 2, reps: 20, unit: 'повт', rest: 90 },
+          { name: '8. Неполные приседания на одной ноге', sets: 2, reps: 20, unit: 'повт', rest: 90 },
+          { name: '9. Приседания на одной ноге с поддержкой', sets: 2, reps: 20, unit: 'повт', rest: 120 },
+          { name: '10. Приседания на одной ноге (Мастер)', sets: 2, reps: 50, unit: 'повт', rest: 120 }
+        ]
+      },
+      {
+        id: 'cc_pullups', name: 'Подтягивания (Шестёрка)', category: 'Тяговое движение', focus: 'upper',
+        stages: [
+          { name: '1. Вертикальные подтягивания', sets: 3, reps: 40, unit: 'повт', rest: 60 },
+          { name: '2. Горизонтальные подтягивания', sets: 3, reps: 30, unit: 'повт', rest: 60 },
+          { name: '3. Подтягивания «складной нож»', sets: 3, reps: 20, unit: 'повт', rest: 60 },
+          { name: '4. Неполные подтягивания', sets: 2, reps: 15, unit: 'повт', rest: 75 },
+          { name: '5. Полные подтягивания', sets: 2, reps: 10, unit: 'повт', rest: 90 },
+          { name: '6. Узкие подтягивания', sets: 2, reps: 10, unit: 'повт', rest: 90 },
+          { name: '7. Разновысокие подтягивания', sets: 2, reps: 9, unit: 'повт', rest: 90 },
+          { name: '8. Неполные подтягивания на одной руке', sets: 2, reps: 8, unit: 'повт', rest: 120 },
+          { name: '9. Подтягивания на одной руке с поддержкой', sets: 2, reps: 7, unit: 'повт', rest: 120 },
+          { name: '10. Подтягивания на одной руке (Мастер)', sets: 2, reps: 6, unit: 'повт', rest: 120 }
+        ]
+      },
+      {
+        id: 'cc_legraises', name: 'Подъёмы ног (Шестёрка)', category: 'Кор и пресс', focus: 'lower',
+        stages: [
+          { name: '1. Подтягивание коленей к груди', sets: 3, reps: 40, unit: 'повт', rest: 60 },
+          { name: '2. Подъёмы коленей из положения лёжа', sets: 3, reps: 35, unit: 'повт', rest: 60 },
+          { name: '3. Подъёмы согнутых ног из положения лёжа', sets: 2, reps: 30, unit: 'повт', rest: 60 },
+          { name: '4. Подъёмы ног — «лягушка»', sets: 2, reps: 25, unit: 'повт', rest: 75 },
+          { name: '5. Подъёмы прямых ног из положения лёжа', sets: 2, reps: 20, unit: 'повт', rest: 75 },
+          { name: '6. Подтягивание коленей в висе', sets: 2, reps: 15, unit: 'повт', rest: 90 },
+          { name: '7. Подъёмы согнутых ног в висе', sets: 2, reps: 15, unit: 'повт', rest: 90 },
+          { name: '8. Подъёмы ног в висе — «лягушка»', sets: 2, reps: 15, unit: 'повт', rest: 90 },
+          { name: '9. Неполные подъёмы прямых ног в висе', sets: 2, reps: 15, unit: 'повт', rest: 90 },
+          { name: '10. Подъёмы прямых ног в висе (Мастер)', sets: 2, reps: 30, unit: 'повт', rest: 120 }
+        ]
+      },
+      {
+        id: 'cc_bridges', name: 'Мостик (Шестёрка)', category: 'Гибкость и спина', focus: 'full',
+        stages: [
+          { name: '1. «Мостик» от плеч', sets: 3, reps: 50, unit: 'повт', rest: 60 },
+          { name: '2. Прямой «мостик»', sets: 3, reps: 40, unit: 'повт', rest: 60 },
+          { name: '3. «Мостик» из обратного наклона', sets: 3, reps: 30, unit: 'повт', rest: 60 },
+          { name: '4. «Мостик» из упора на голову', sets: 2, reps: 25, unit: 'повт', rest: 75 },
+          { name: '5. «Полумостик»', sets: 2, reps: 20, unit: 'повт', rest: 75 },
+          { name: '6. Полный «мостик»', sets: 2, reps: 15, unit: 'повт', rest: 90 },
+          { name: '7. «Мостик» по стенке вниз', sets: 2, reps: 10, unit: 'повт', rest: 90 },
+          { name: '8. «Мостик» по стенке вверх', sets: 2, reps: 8, unit: 'повт', rest: 90 },
+          { name: '9. Неполный «мостик» из положения стоя', sets: 2, reps: 6, unit: 'повт', rest: 120 },
+          { name: '10. Полный «мостик» из положения стоя (Мастер)', sets: 2, reps: 30, unit: 'повт', rest: 120 }
+        ]
+      },
+      {
+        id: 'cc_handstand', name: 'Отжимания в стойке на руках (Шестёрка)', category: 'Вертикальный жим', focus: 'upper',
+        stages: [
+          { name: '1. Стойка на голове у стены', sets: 1, reps: 120, unit: 'сек', rest: 60 },
+          { name: '2. Стойка «ворон»', sets: 1, reps: 60, unit: 'сек', rest: 60 },
+          { name: '3. Стойка на руках у стены', sets: 1, reps: 120, unit: 'сек', rest: 60 },
+          { name: '4. Неполные отжимания в стойке на руках у стены', sets: 2, reps: 20, unit: 'повт', rest: 75 },
+          { name: '5. Отжимания в стойке на руках у стены', sets: 2, reps: 15, unit: 'повт', rest: 75 },
+          { name: '6. Узкие отжимания в стойке на руках у стены', sets: 2, reps: 12, unit: 'повт', rest: 90 },
+          { name: '7. Разновысокие отжимания в стойке на руках у стены', sets: 2, reps: 10, unit: 'повт', rest: 90 },
+          { name: '8. Неполные отжимания на одной руке', sets: 2, reps: 8, unit: 'повт', rest: 90 },
+          { name: '9. Отжимания на одной руке с поддержкой', sets: 2, reps: 6, unit: 'повт', rest: 120 },
+          { name: '10. Отжимания в стойке на руках на одной руке (Мастер)', sets: 2, reps: 5, unit: 'повт', rest: 120 }
+        ]
+      }
+    ];
 
+    const replacePlan = document.getElementById('excel-replace-plan')?.checked;
+    const byFocus = { full: [], upper: [], lower: [] };
+
+    presetList.forEach(ex => {
+      customExercises[ex.id] = ex;
+      if (userLevels[ex.id] === undefined) userLevels[ex.id] = 0;
+      byFocus[ex.focus].push(ex.id);
+    });
+    byFocus.full = presetList.map(ex => ex.id);
+
+    safeSet('cal_custom_ex', customExercises);
+    safeSet('cal_levels', userLevels);
+
+    Object.keys(byFocus).forEach(f => {
+      if (replacePlan) customPlans[f] = byFocus[f];
+      else customPlans[f] = Array.from(new Set([...getCurrentPlanIds(f), ...byFocus[f]]));
+    });
+    safeSet('cal_plans', customPlans);
+
+    renderCustomList();
+    renderWorkout();
+    alert('Все 6 упражнений «Большой шестёрки» (60 уровней) добавлены в планировщик!');
+    switchTab('workout');
+  }
   function deleteCustomExercise(id) {
     if (!confirm('Удалить это упражнение?')) return;
     delete customExercises[id];
@@ -1184,8 +1421,11 @@
     }
     list.innerHTML = items.map(ex =>
       '<div class="history-item">' +
-        '<div><strong>' + ex.name + '</strong><div style="font-size:12px;color:var(--muted);">' + ex.category + ' • Этапов: ' + ex.stages.length + '</div></div>' +
-        '<button class="btn btn-danger btn-sm" onclick="deleteCustomExercise(\'' + ex.id + '\')">✕</button>' +
+        '<div><strong>' + (ex.name || 'Без названия') + '</strong><div style="font-size:12px;color:var(--muted);">' + (ex.category || 'Мои') + ' • Этапов: ' + ex.stages.length + '</div></div>' +
+        '<div style="display:flex;gap:4px;">' +
+          '<button class="btn btn-secondary btn-sm" onclick="editCustomExercise(\'' + ex.id + '\')" title="Редактировать">✏️</button>' +
+          '<button class="btn btn-danger btn-sm" onclick="deleteCustomExercise(\'' + ex.id + '\')" title="Удалить">✕</button>' +
+        '</div>' +
       '</div>'
     ).join('');
   }
@@ -1265,6 +1505,7 @@
 
     sessionLogs = {};
     workoutStartTime = null;
+    saveActiveSession();
     hrSamples = [];
     setHrSamples = [];
     if (document.getElementById('workout-hr-avg')) document.getElementById('workout-hr-avg').value = '';
@@ -1273,7 +1514,6 @@
     renderWorkout();
     switchTab('stats');
   }
-
   function deleteHistoryItem(id) {
     if (!confirm('Удалить запись?')) return;
     historyData = historyData.filter(h => h.id !== id);
@@ -1333,10 +1573,9 @@
     }).join('');
     box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;"><polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="${points}"/>${circles}</svg>`;
   }
-
   function exportBackup() {
     const payload = {
-      version: 'v26',
+      version: 'v27',
       exportedAt: new Date().toISOString(),
       customExercises,
       userLevels,
@@ -1410,19 +1649,16 @@
   function releaseWakeLock() {
     try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
   }
-
   function toggleTimerMinimize() {
     const bar = document.getElementById('timer-bar');
     bar.classList.remove('cardio-mode');
     bar.classList.toggle('minimized');
   }
-
   function toggleCardioMode() {
     const bar = document.getElementById('timer-bar');
     bar.classList.remove('minimized');
     bar.classList.toggle('cardio-mode');
   }
-
   function onTimerModeChange() {
     stopTimer();
     const isSw = document.getElementById('timer-mode-select').value === 'stopwatch';
@@ -1430,20 +1666,17 @@
     if (isSw) updateTimerDisplayMs(0);
     else syncCustomTimerDisplay();
   }
-
   function getCustomTimerMs() {
     const m = Math.max(0, parseInt(document.getElementById('custom-min').value, 10) || 0);
     const s = Math.max(0, parseInt(document.getElementById('custom-sec').value, 10) || 0);
     const cs = Math.max(0, parseInt(document.getElementById('custom-ms').value, 10) || 0);
     return (m * 60 + s) * 1000 + cs * 10;
   }
-
   function syncCustomTimerDisplay() {
     if (!timerInterval && document.getElementById('timer-mode-select').value !== 'stopwatch') {
       updateTimerDisplayMs(getCustomTimerMs());
     }
   }
-
   function startTimerFromSelect() {
     const isSw = document.getElementById('timer-mode-select').value === 'stopwatch';
     const delaySec = parseInt(document.getElementById('timer-delay-select').value, 10) || 0;
@@ -1454,18 +1687,15 @@
       startTimerMs(ms, delaySec, false);
     }
   }
-
   function startTimer(sec, delaySec = 0) {
     document.getElementById('custom-min').value = Math.floor(sec / 60);
     document.getElementById('custom-sec').value = sec % 60;
     document.getElementById('custom-ms').value = 0;
     startTimerMs(sec * 1000, delaySec, false);
   }
-
   function startStopwatch(delaySec = 0) {
     startTimerMs(0, delaySec, true);
   }
-
   function startTimerMs(durationMs, delaySec = 0, stopwatchMode = false) {
     stopTimer();
     requestWakeLock();
